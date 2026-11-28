@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en" data-world="obsidian">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="A dark obsidian snake game with block worlds you can switch.">
+<title>Obsidian Snake</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+<script>try{if(!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('mo')}catch(e){}</script>
+<style>
+  :root{
+    --ga:.62; --gb:18px; --r:16px; --fill:62%;
+    --text:#f3e9ff; --dim:#b7a8cc; --mute:#7d7094;
+    --gold:#ffd166; --line:rgba(255,255,255,.12);
+    --accent:#b388ff; --danger:#ff5468;
+  }
+  *{box-sizing:border-box;-webkit-font-smoothing:antialiased;}
+  html,body{margin:0;}
+  body{
+    position:relative;
+    min-height:100dvh;
+    display:flex;
+    padding:20px 14px 28px;
+    color:var(--text);
+    font-family:'JetBrains Mono',ui-monospace,monospace;
+    font-size:13.5px;
+    line-height:1.5;
+    background:
+      radial-gradient(900px 560px at 8% -10%, #4b1d8a 0%, transparent 58%),
+      radial-gradient(720px 520px at 110% 0%, #6d1848 0%, transparent 52%),
+      radial-gradient(800px 600px at 50% 120%, #1a0b33 0%, transparent 60%),
+      #07060c;
+  }
+  body[data-world="overworld"]{
+    background:
+      radial-gradient(900px 520px at 10% -10%, #7ec8ff 0%, transparent 55%),
+      radial-gradient(700px 480px at 100% 0%, #b6f07a 0%, transparent 50%),
+      linear-gradient(180deg,#79c6f5 0%, #3a8d3a 100%);
+  }
+  body[data-world="nether"]{
+    background:
+      radial-gradient(800px 520px at 0% 0%, #ff5a2a 0%, transparent 55%),
+      radial-gradient(700px 500px at 100% 20%, #7a1020 0%, transparent 50%),
+      linear-gradient(180deg,#2a0a0c 0%, #120306 100%);
+  }
+  body[data-world="end"]{
+    background:
+      radial-gradient(700px 500px at 20% 0%, #d7cf9a 0%, transparent 42%),
+      radial-gradient(800px 600px at 90% 100%, #3a2458 0%, transparent 55%),
+      #0c0c10;
+  }
+  .blobwrap{position:absolute;inset:0;overflow:hidden;z-index:0;pointer-events:none;}
+  .blob{position:absolute;border-radius:50%;filter:blur(70px);opacity:.55;}
+  html.mo .blob{animation:drift 18s ease-in-out infinite;}
+  .b1{width:480px;height:480px;background:#7a4dff;top:-80px;left:-120px;}
+  .b2{width:420px;height:420px;background:#c84bff;top:20%;right:-140px;animation-delay:-6s;}
+  .b3{width:460px;height:460px;background:#3a1468;bottom:-160px;left:20%;animation-delay:-11s;}
+  body[data-world="overworld"] .b1{background:#8fd0ff;}
+  body[data-world="overworld"] .b2{background:#b6f07a;}
+  body[data-world="overworld"] .b3{background:#3d9a4a;}
+  body[data-world="nether"] .b1{background:#ff5a2a;}
+  body[data-world="nether"] .b2{background:#ffb020;}
+  body[data-world="nether"] .b3{background:#6a0010;}
+  body[data-world="end"] .b1{background:#ece4b0;}
+  body[data-world="end"] .b2{background:#6a4a9a;}
+  body[data-world="end"] .b3{background:#1a1a22;}
+  @keyframes drift{
+    0%,100%{transform:translate3d(0,0,0) scale(1);}
+    50%{transform:translate3d(24px,-18px,0) scale(1.06);}
+  }
+
+  .shell{
+    position:relative;z-index:1;
+    width:min(460px,100%);
+    margin:auto;
+    flex-shrink:0;
+    display:flex;flex-direction:column;gap:10px;
+  }
+  .glass{
+    position:relative;
+    background:rgba(16,10,28,var(--ga,.62));
+    backdrop-filter:blur(var(--gb,18px)) saturate(160%);
+    -webkit-backdrop-filter:blur(var(--gb,18px)) saturate(160%);
+    border-radius:var(--r);
+    border:1px solid var(--line);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.08), 0 14px 32px rgba(0,0,0,.35);
+  }
+  .glass::before{
+    content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:2;
+    background:linear-gradient(180deg,rgba(255,255,255,.16),transparent 28%);
+  }
+  @supports not (backdrop-filter: blur(1px)){
+    .glass{background:rgba(16,10,28,.94);}
+  }
+  @media (prefers-reduced-transparency: reduce){
+    .glass{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(14,10,22,.96);}
+  }
+
+  .top{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+  .brand{display:flex;align-items:center;gap:10px;padding:8px 14px 8px 8px;border-radius:999px;}
+  .mark{
+    width:36px;height:36px;border-radius:8px;
+    background:linear-gradient(180deg,#c4a6ff 0%, #6d4ca8 42%, #241433 100%);
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.4), inset 0 -7px 0 rgba(0,0,0,.35), 0 0 16px rgba(179,136,255,.45);
+  }
+  .brand strong{display:block;font-family:Sora,sans-serif;font-size:15px;letter-spacing:-.02em;}
+  .brand small{display:block;color:var(--dim);font-size:10px;letter-spacing:.14em;text-transform:uppercase;}
+  .icon{
+    width:46px;height:46px;border-radius:14px;border:0;padding:0;cursor:pointer;
+    color:var(--text);display:grid;place-items:center;position:relative;z-index:3;
+  }
+  .icon svg{position:relative;z-index:3;}
+  .icon.off{opacity:.45;}
+  .icon.off .wave{display:none;}
+
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
+  .tile{padding:10px 6px 8px;text-align:center;}
+  .tile b{display:block;font-family:Sora,sans-serif;font-size:22px;letter-spacing:-.03em;font-variant-numeric:tabular-nums;}
+  .tile span{color:var(--dim);font-size:10px;letter-spacing:.08em;text-transform:uppercase;}
+  html.mo .tile b.pop{animation:pop .28s ease;}
+  @keyframes pop{50%{transform:scale(1.16);}}
+
+  .worlds{display:flex;flex-wrap:wrap;gap:6px;padding:6px;}
+  .worlds button,.controls button,.pad button{
+    position:relative;z-index:3;
+    appearance:none;cursor:pointer;color:var(--text);
+    font:inherit;font-weight:700;font-size:12px;letter-spacing:.04em;
+    border:2px solid #140a22;
+    background:#241433;
+    border-radius:10px;
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.16), 0 3px 0 #0a0612;
+    padding:9px 8px;
+  }
+  .worlds button{flex:1 1 90px;text-transform:uppercase;}
+  .worlds button[aria-pressed="true"]{
+    background:#3a2468;
+    box-shadow:inset 0 2px 0 var(--gold), 0 3px 0 #0a0612;
+    color:#fff8e8;
+  }
+  .worlds button:active,.controls button:active,.pad button:active{transform:translateY(2px);box-shadow:inset 0 2px 0 rgba(255,255,255,.1), 0 1px 0 #0a0612;}
+
+  .stage{padding:10px;}
+  .stage canvas{
+    width:100%;aspect-ratio:1;display:block;border-radius:8px;
+    position:relative;z-index:1;touch-action:none;
+    image-rendering:pixelated;
+    box-shadow:inset 0 0 0 2px rgba(0,0,0,.55);
+  }
+  html.mo .stage::after{
+    content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:3;
+    background:linear-gradient(115deg,transparent 40%,rgba(255,255,255,.14) 50%,transparent 60%);
+    background-size:220% 100%;
+    animation:sheen 8s ease-in-out infinite;
+    mix-blend-mode:screen;
+  }
+  @keyframes sheen{
+    0%,100%{background-position:120% 0;}
+    50%{background-position:-20% 0;}
+  }
+  html.mo .stage.shake{animation:shake .4s ease;}
+  @keyframes shake{
+    0%,100%{transform:translateX(0);}
+    25%{transform:translateX(-6px);}
+    50%{transform:translateX(5px);}
+    75%{transform:translateX(-2px);}
+  }
+  .veil{
+    position:absolute;inset:0;z-index:4;
+    display:flex;align-items:center;justify-content:center;
+    padding:16px;border-radius:inherit;
+    opacity:0;pointer-events:none;
+  }
+  html.mo .veil{transition:opacity .2s ease;}
+  .veil.show{opacity:1;pointer-events:auto;}
+  .card{
+    width:min(300px,100%);
+    background:rgba(12,8,20,.92);
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:18px 16px 14px;
+    text-align:center;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.08), 0 16px 36px rgba(0,0,0,.4);
+  }
+  .card p{margin:0;color:var(--accent);font-size:10px;letter-spacing:.16em;text-transform:uppercase;}
+  .card h2{margin:6px 0;font-family:Sora,sans-serif;font-size:28px;letter-spacing:-.03em;}
+  .card .sub{margin:0 0 14px;color:var(--dim);letter-spacing:0;text-transform:none;font-size:12.5px;line-height:1.45;}
+  .solid{
+    appearance:none;border:2px solid #140a22;cursor:pointer;
+    background:#6d4ca8;color:#fff;font:inherit;font-weight:700;
+    padding:10px 18px;border-radius:10px;
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.28), 0 3px 0 #2a1848;
+  }
+  .solid:active{transform:translateY(2px);}
+
+  .controls{display:flex;gap:6px;padding:6px;}
+  .controls button{flex:1;border-radius:999px;}
+  .controls button:disabled{opacity:.4;cursor:default;transform:none;}
+
+  .slider-card{padding:12px 14px 10px;}
+  .slider-card label{display:flex;justify-content:space-between;color:var(--dim);font-size:11px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px;}
+  .slider-card label b{color:var(--text);}
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;cursor:pointer;position:relative;z-index:3;
+  }
+  input[type=range]::-webkit-slider-runnable-track{
+    height:8px;border-radius:99px;
+    background:linear-gradient(90deg,#b388ff 0%,#b388ff var(--fill),rgba(255,255,255,.14) var(--fill));
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:22px;height:22px;margin-top:-7px;border-radius:6px;
+    background:#f4ecff;border:2px solid #140a22;
+    box-shadow:0 2px 0 #0a0612;
+  }
+  input[type=range]::-moz-range-track{height:8px;border-radius:99px;background:rgba(255,255,255,.14);}
+  input[type=range]::-moz-range-thumb{width:22px;height:22px;border:2px solid #140a22;border-radius:6px;background:#f4ecff;}
+
+  .pad{width:168px;margin:0 auto;padding:8px;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;}
+  .pad button{height:44px;padding:0;font-size:16px;}
+  .pad .ghost{visibility:hidden;}
+  .hint{text-align:center;color:var(--mute);font-size:11px;margin:0;}
+  @media (pointer:fine){.pad{display:none;}}
+  @media (prefers-reduced-motion: reduce){
+    .blob,.stage::after,.stage.shake,.tile b.pop{animation:none;}
+  }
+  button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
+  @media (max-width:380px){
+    .stats{grid-template-columns:repeat(2,1fr);}
+  }
+</style>
+</head>
+<body data-world="obsidian">
+<div class="blobwrap" aria-hidden="true">
+  <div class="blob b1"></div>
+  <div class="blob b2"></div>
+  <div class="blob b3"></div>
+</div>
+
+<main class="shell">
+  <header class="top">
+    <div class="glass brand">
+      <span class="mark" aria-hidden="true"></span>
+      <div><strong>Snake</strong><small>Obsidian</small></div>
+    </div>
+    <button id="sound" class="glass icon" type="button" aria-label="Mute sound" aria-pressed="true">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+        <path d="M4 9.5h3.2L12 5.2v13.6l-4.8-4.3H4z" fill="currentColor"/>
+        <path class="wave" d="M15.6 9.1a4.3 4.3 0 010 5.8M18 6.8a7.2 7.2 0 010 10.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+      </svg>
+    </button>
+  </header>
+
+  <section class="stats" aria-label="Score">
+    <div class="glass tile"><b id="score">0</b><span>Score</span></div>
+    <div class="glass tile"><b id="best">0</b><span>Best</span></div>
+    <div class="glass tile"><b id="len">3</b><span>Length</span></div>
+    <div class="glass tile"><b id="pace">8</b><span>Pace</span></div>
+  </section>
+
+  <div class="glass worlds" role="group" aria-label="Background">
+    <button type="button" data-world="obsidian" aria-pressed="true">Obsidian</button>
+    <button type="button" data-world="overworld" aria-pressed="false">Overworld</button>
+    <button type="button" data-world="nether" aria-pressed="false">Nether</button>
+    <button type="button" data-world="end" aria-pressed="false">End</button>
+  </div>
+
+  <section class="glass stage" id="stage">
+    <canvas id="board" width="720" height="720" aria-label="Snake board"></canvas>
+    <div class="veil show" id="veil">
+      <div class="card">
+        <p id="kicker">Ready</p>
+        <h2 id="title">Crawl</h2>
+        <p class="sub" id="sub">Arrows or WASD. You only lose when you step on bedrock, stone, or yourself.</p>
+        <button class="solid" id="veilBtn" type="button">Play</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="glass controls">
+    <button id="pause" type="button" disabled>Pause</button>
+    <button id="restart" type="button">Restart</button>
+  </div>
+
+  <div class="glass slider-card">
+    <label for="glassRange">Glass density <b id="gv">62%</b></label>
+    <input id="glassRange" type="range" min="20" max="90" value="62">
+  </div>
+
+  <div class="glass pad" aria-label="Direction pad">
+    <span class="ghost"></span>
+    <button type="button" data-x="0" data-y="-1" aria-label="Up">↑</button>
+    <span class="ghost"></span>
+    <button type="button" data-x="-1" data-y="0" aria-label="Left">←</button>
+    <button type="button" id="padPause" aria-label="Pause">●</button>
+    <button type="button" data-x="1" data-y="0" aria-label="Right">→</button>
+    <span class="ghost"></span>
+    <button type="button" data-x="0" data-y="1" aria-label="Down">↓</button>
+    <span class="ghost"></span>
+  </div>
+  <p class="hint">Gold is worth 3. Gates swap sides. Stone changes the path.</p>
+</main>
+
+<script>
+const COLS = 18;
+const ROWS = 18;
+const BEST_KEY = 'snake-best';
+const WORLD_KEY = 'snake-world';
+
+const WORLDS = {
+  obsidian: { floor:['#241438','#1b102c'], wall:['#07040d','#4a2d86'], stone:['#6b5488','#3d2c58'], snake:['#f7f1ff','#c4a6ff','#5a2ed0'], food:['#fff','#ff8ad4','#d4146a'], gold:['#fff6d4','#ffd166','#d49212'], portal:'#e7d4ff' },
+  overworld: { floor:['#5ea53a','#4c8c2e'], wall:['#2b2b2b','#6b6b6b'], stone:['#8d8d8d','#5e5e5e'], snake:['#e8ffe8','#7CFF6B','#1d7a32'], food:['#fff','#ff6b6b','#c62828'], gold:['#fff6d4','#ffd54a','#f0a000'], portal:'#7a5cff' },
+  nether: { floor:['#7a2a22','#5c1a16'], wall:['#1a0608','#3a1214'], stone:['#3a3a3a','#1e1e1e'], snake:['#ffe8d8','#ffb080','#d44820'], food:['#fff','#ffe082','#ff8f00'], gold:['#fff','#fff59d','#ffd600'], portal:'#ff80c0' },
+  end: { floor:['#e6e1b0','#d4cfa0'], wall:['#0e0e12','#2c2c34'], stone:['#6d6488','#3e3658'], snake:['#fff','#d0c4ff','#5a4588'], food:['#fff','#ff8ad8','#ad1457'], gold:['#fff','#ffe082','#f9a825'], portal:'#1a1028' }
+};
+
+const canvas = document.getElementById('board');
+const ctx = canvas.getContext('2d');
+const stage = document.getElementById('stage');
+const veil = document.getElementById('veil');
+const kickerEl = document.getElementById('kicker');
+const titleEl = document.getElementById('title');
+const subEl = document.getElementById('sub');
+const veilBtn = document.getElementById('veilBtn');
+const scoreEl = document.getElementById('score');
+const bestEl = document.getElementById('best');
+const lenEl = document.getElementById('len');
+const paceEl = document.getElementById('pace');
+const pauseBtn = document.getElementById('pause');
+const soundBtn = document.getElementById('sound');
+const range = document.getElementById('glassRange');
+const gv = document.getElementById('gv');
+
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let worldId = 'obsidian';
+let cell = 40;
+let snake, prev, dir, queue, food, bonus, rubble, portals, particles, floaters, crash;
+let score, foods, phase, acc, bonusLeft, visualT;
+let best = 0;
+let soundOn = true;
+let audioCtx = null;
+
+try { localStorage.removeItem('liquid-glass-snake-best'); } catch (e) {}
+try { best = Number(localStorage.getItem(BEST_KEY) || 0) || 0; } catch (e) {}
+
+function theme(){ return WORLDS[worldId] || WORLDS.obsidian; }
+function playable(x, y){ return x > 0 && y > 0 && x < COLS - 1 && y < ROWS - 1; }
+function isWall(x, y){ return !playable(x, y); }
+function stepMs(){ return Math.max(88, 128 - Math.floor(score / 3) * 6); }
+
+function setWorld(id){
+  if (!WORLDS[id]) return;
+  worldId = id;
+  document.body.dataset.world = id;
+  document.documentElement.dataset.world = id;
+  document.querySelectorAll('.worlds button').forEach(btn => {
+    btn.setAttribute('aria-pressed', btn.dataset.world === id ? 'true' : 'false');
+  });
+  try { localStorage.setItem(WORLD_KEY, id); } catch (e) {}
+}
+
+function blockedList(){
+  const list = snake.slice();
+  if (food) list.push(food);
+  if (bonus) list.push(bonus);
+  rubble.forEach(p => list.push(p));
+  if (portals) portals.forEach(p => list.push(p));
+  return list;
+}
+
+function openCells(extra, minDist, inset){
+  const pad = inset || 0;
+  const taken = new Set(blockedList().concat(extra || []).map(p => p.x + ',' + p.y));
+  const head = snake[0];
+  const cells = [];
+  for (let y = 1 + pad; y < ROWS - 1 - pad; y++){
+    for (let x = 1 + pad; x < COLS - 1 - pad; x++){
+      if (taken.has(x + ',' + y)) continue;
+      if (minDist && Math.abs(x - head.x) + Math.abs(y - head.y) < minDist) continue;
+      cells.push({x, y});
+    }
+  }
+  return cells;
+}
+
+function pick(cells){
+  if (!cells.length) return null;
+  return cells[(Math.random() * cells.length) | 0];
+}
+
+function reset(){
+  snake = [{x:6,y:9},{x:5,y:9},{x:4,y:9}];
+  prev = snake.map(p => ({...p}));
+  dir = {x:1, y:0};
+  queue = [];
+  score = 0;
+  foods = 0;
+  bonus = null;
+  bonusLeft = 0;
+  rubble = [];
+  portals = null;
+  particles = [];
+  floaters = [];
+  crash = null;
+  acc = 0;
+  visualT = 1;
+  food = pick(openCells());
+  setPhase('ready');
+}
+
+function setPhase(next){
+  phase = next;
+  veil.classList.toggle('show', next !== 'playing');
+  pauseBtn.disabled = next === 'ready' || next === 'over';
+  pauseBtn.setAttribute('aria-pressed', next === 'paused' ? 'true' : 'false');
+  pauseBtn.textContent = next === 'paused' ? 'Resume' : 'Pause';
+  if (next === 'ready'){
+    kickerEl.textContent = 'Ready';
+    titleEl.textContent = 'Crawl';
+    subEl.textContent = 'Arrows or WASD. You only lose when you step on bedrock, stone, or yourself.';
+    veilBtn.textContent = 'Play';
+  } else if (next === 'paused'){
+    kickerEl.textContent = 'Hold';
+    titleEl.textContent = 'Paused';
+    subEl.textContent = 'The board is frozen on this block.';
+    veilBtn.textContent = 'Resume';
+  }
+  paintHud();
+}
+
+function paintHud(){
+  scoreEl.textContent = String(score);
+  bestEl.textContent = String(best);
+  lenEl.textContent = String(snake.length);
+  paceEl.textContent = String(Math.round(1000 / stepMs()));
+}
+
+function popScore(){
+  scoreEl.classList.remove('pop');
+  void scoreEl.offsetWidth;
+  scoreEl.classList.add('pop');
+}
+
+function showOver(won){
+  if (score > best){
+    best = score;
+    try { localStorage.setItem(BEST_KEY, String(best)); } catch (e) {}
+  }
+  kickerEl.textContent = won ? 'Clear' : 'Over';
+  titleEl.textContent = won ? 'Filled' : 'Crumble';
+  subEl.textContent = (won ? 'Every block is yours. ' : 'That block was solid. ') + 'Score ' + score + ' · best ' + best;
+  veilBtn.textContent = 'Again';
+  setPhase('over');
+  if (!reduceMotion){
+    stage.classList.remove('shake');
+    void stage.offsetWidth;
+    stage.classList.add('shake');
+  }
+  tone(won ? 740 : 150, won ? .18 : .28, won ? 'sine' : 'triangle');
+}
+
+function hitsBody(x, y, ignoreTail){
+  const body = ignoreTail ? snake.slice(0, -1) : snake;
+  return body.some(p => p.x === x && p.y === y);
+}
+
+function rubbleAt(x, y){ return rubble.some(p => p.x === x && p.y === y); }
+
+function portalHop(x, y){
+  if (!portals) return null;
+  if (portals[0].x === x && portals[0].y === y) return portals[1];
+  if (portals[1].x === x && portals[1].y === y) return portals[0];
+  return null;
+}
+
+function turn(x, y){
+  if (phase === 'over') return;
+  const last = queue.length ? queue[queue.length - 1] : dir;
+  if (x === -last.x && y === -last.y) return;
+  if (x === last.x && y === last.y) return;
+  if (queue.length >= 2) queue[1] = {x, y};
+  else queue.push({x, y});
+  if (phase === 'ready'){
+    dir = queue.shift();
+    setPhase('playing');
+  }
+}
+
+function tick(){
+  if (queue.length){
+    const next = queue.shift();
+    if (!(next.x === -dir.x && next.y === -dir.y)) dir = next;
+  }
+  const head = snake[0];
+  let nx = head.x + dir.x;
+  let ny = head.y + dir.y;
+  const hop = portalHop(nx, ny);
+  if (hop){ nx = hop.x; ny = hop.y; }
+  if (isWall(nx, ny) || rubbleAt(nx, ny)){
+    crash = {x: Math.max(0, Math.min(COLS - 1, nx)), y: Math.max(0, Math.min(ROWS - 1, ny))};
+    showOver(false);
+    return;
+  }
+  const ateFood = food && nx === food.x && ny === food.y;
+  const ateBonus = bonus && nx === bonus.x && ny === bonus.y;
+  const grow = ateFood || ateBonus;
+  if (hitsBody(nx, ny, !grow)){
+    crash = {x: nx, y: ny};
+    showOver(false);
+    return;
+  }
+  prev = snake.map(p => ({...p}));
+  snake.unshift({x: nx, y: ny});
+  if (!grow) snake.pop();
+  else prev.push(prev[prev.length - 1]);
+
+  if (ateFood) eat(1, '#ff7ad9');
+  if (ateBonus){ bonus = null; eat(3, '#ffd166'); }
+  paintHud();
+}
+
+function eat(points, color){
+  score += points;
+  if (points === 1) foods += 1;
+  const head = snake[0];
+  burst((head.x + .5) * cell, (head.y + .5) * cell, color);
+  floater((head.x + .5) * cell, (head.y + .5) * cell, '+' + points);
+  tone(points === 3 ? 880 : 620, .08, 'sine');
+  popScore();
+  food = pick(openCells());
+  if (!food){ showOver(true); return; }
+  if (foods > 0 && foods % 6 === 0){
+    const spot = pick(openCells([], 4));
+    if (spot){ bonus = spot; bonusLeft = 8000; }
+  }
+  if (foods > 0 && foods % 5 === 0 && rubble.length < 4){
+    const rock = pick(openCells([], 4, 2));
+    if (rock) rubble.push(rock);
+  }
+  if (foods >= 8 && !portals){
+    const a = pick(openCells([], 4, 2));
+    const rest = openCells(a ? [a] : [], 0, 2).filter(p => a && Math.abs(p.x - a.x) + Math.abs(p.y - a.y) >= 6);
+    const b = pick(rest);
+    if (a && b) portals = [a, b];
+  }
+}
+
+function burst(x, y, color){
+  for (let i = 0; i < 10; i++){
+    const a = Math.random() * Math.PI * 2;
+    const sp = (50 + Math.random() * 140) / 1000;
+    particles.push({x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, r: cell * (0.05 + Math.random() * 0.06), color});
+  }
+}
+function floater(x, y, text){ floaters.push({x, y, text, life: 1}); }
+
+function tone(freq, dur, type){
+  if (!soundOn) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = type;
+    o.frequency.value = freq;
+    const t = audioCtx.currentTime;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.045, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t); o.stop(t + dur + 0.02);
+  } catch (e) {}
+}
+
+function fit(){
+  const w = canvas.clientWidth;
+  if (!w) return;
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const px = Math.max(COLS, Math.round(w * dpr));
+  if (canvas.width !== px){ canvas.width = px; canvas.height = px; }
+  cell = canvas.width / COLS;
+}
+
+function lerp(a, b, t){ return a + (b - a) * t; }
+
+function block(x, y, top, side){
+  const px = x * cell;
+  const py = y * cell;
+  ctx.fillStyle = top;
+  ctx.fillRect(px, py, cell + .5, cell + .5);
+  ctx.fillStyle = side;
+  ctx.fillRect(px, py + cell * .72, cell + .5, cell * .28);
+}
+
+function draw(now){
+  fit();
+  const t = visualT;
+  const pal = theme();
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  for (let y = 0; y < ROWS; y++){
+    for (let x = 0; x < COLS; x++){
+      if (isWall(x, y)) block(x, y, (x + y) % 2 ? pal.wall[1] : pal.wall[0], '#000');
+      else block(x, y, (x + y) % 2 ? pal.floor[1] : pal.floor[0], 'rgba(0,0,0,.28)');
+    }
+  }
+  rubble.forEach(p => block(p.x, p.y, pal.stone[0], pal.stone[1]));
+  if (portals){
+    portals.forEach(p => {
+      block(p.x, p.y, pal.portal, '#14081f');
+      ctx.fillStyle = 'rgba(0,0,0,.35)';
+      ctx.fillRect(p.x * cell + cell * .28, p.y * cell + cell * .28, cell * .44, cell * .44);
+    });
+  }
+  const pulse = reduceMotion ? 1 : 1 + Math.sin(now / 280) * .06;
+  if (food) orb(food.x, food.y, .28 * pulse, pal.food);
+  if (bonus) orb(bonus.x, bonus.y, .3 * (reduceMotion ? 1 : 1 + Math.sin(now / 180) * .08), pal.gold);
+
+  const pts = snake.map((cur, i) => {
+    const pre = prev[i] || cur;
+    return {x: lerp(pre.x, cur.x, t), y: lerp(pre.y, cur.y, t)};
+  });
+  pts.forEach((p, i) => {
+    const head = i === 0;
+    const pad = cell * (head ? .06 : .12);
+    const x = p.x * cell + pad;
+    const y = p.y * cell + pad;
+    const s = cell - pad * 2;
+    const g = ctx.createLinearGradient(x, y, x, y + s);
+    g.addColorStop(0, pal.snake[0]);
+    g.addColorStop(.45, pal.snake[1]);
+    g.addColorStop(1, pal.snake[2]);
+    ctx.fillStyle = g;
+    ctx.fillRect(x, y, s, s);
+  });
+  if (pts.length && phase !== 'over'){
+    const h = pts[0];
+    const cx = (h.x + .5) * cell;
+    const cy = (h.y + .5) * cell;
+    const fx = dir.x * cell * .16;
+    const fy = dir.y * cell * .16;
+    const px = -dir.y * cell * .14;
+    const py = dir.x * cell * .14;
+    ctx.fillStyle = '#140a22';
+    for (const s of [-1, 1]){
+      ctx.fillRect(cx + fx + px * s - cell * .05, cy + fy + py * s - cell * .05, cell * .1, cell * .1);
+    }
+  }
+  if (crash){
+    ctx.fillStyle = pal.snake[1];
+    ctx.globalAlpha = .85;
+    ctx.fillRect(crash.x * cell + cell * .12, crash.y * cell + cell * .12, cell * .76, cell * .76);
+    ctx.globalAlpha = 1;
+  }
+  particles.forEach(p => {
+    ctx.globalAlpha = Math.max(0, p.life);
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.x, p.y, p.r, p.r);
+  });
+  ctx.globalAlpha = 1;
+  ctx.font = '700 ' + Math.floor(cell * .42) + 'px JetBrains Mono, monospace';
+  ctx.textAlign = 'center';
+  floaters.forEach(f => {
+    ctx.globalAlpha = Math.max(0, f.life);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(f.text, f.x, f.y - (1 - f.life) * cell);
+  });
+  ctx.globalAlpha = 1;
+}
+
+function orb(gx, gy, scale, colors){
+  const r = cell * scale;
+  const x = (gx + .5) * cell;
+  const y = (gy + .5) * cell;
+  const g = ctx.createRadialGradient(x - r * .3, y - r * .35, r * .1, x, y, r);
+  g.addColorStop(0, colors[0]);
+  g.addColorStop(.5, colors[1]);
+  g.addColorStop(1, colors[2]);
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+let last = performance.now();
+function frame(now){
+  const dt = Math.min(50, now - last);
+  last = now;
+  if (phase === 'playing'){
+    acc += dt;
+    const ms = stepMs();
+    if (acc >= ms){
+      acc -= ms;
+      if (acc > ms) acc = 0;
+      tick();
+    }
+    if (phase === 'playing') visualT = Math.min(1, acc / stepMs());
+    if (bonus){
+      bonusLeft -= dt;
+      if (bonusLeft <= 0) bonus = null;
+    }
+  }
+  particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt / 460; });
+  particles = particles.filter(p => p.life > 0);
+  floaters.forEach(f => { f.life -= dt / 560; });
+  floaters = floaters.filter(f => f.life > 0);
+  draw(now);
+  requestAnimationFrame(frame);
+}
+
+function applyGlass(v){
+  const n = Number(v);
+  range.style.setProperty('--fill', n + '%');
+  gv.textContent = n + '%';
+  const root = document.documentElement.style;
+  root.setProperty('--ga', (0.4 + n / 100 * 0.45).toFixed(2));
+  root.setProperty('--gb', (8 + n / 100 * 22).toFixed(0) + 'px');
+}
+range.addEventListener('input', e => applyGlass(e.target.value));
+applyGlass(range.value);
+
+document.querySelectorAll('.worlds button').forEach(btn => {
+  btn.addEventListener('click', () => setWorld(btn.dataset.world));
+});
+
+veilBtn.addEventListener('click', () => {
+  if (phase === 'over') reset();
+  if (phase === 'ready') setPhase('playing');
+  else if (phase === 'paused') setPhase('playing');
+});
+pauseBtn.addEventListener('click', () => {
+  if (phase === 'playing') setPhase('paused');
+  else if (phase === 'paused') setPhase('playing');
+});
+document.getElementById('padPause').addEventListener('click', () => pauseBtn.click());
+document.getElementById('restart').addEventListener('click', reset);
+soundBtn.addEventListener('click', () => {
+  soundOn = !soundOn;
+  soundBtn.classList.toggle('off', !soundOn);
+  soundBtn.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
+  soundBtn.setAttribute('aria-label', soundOn ? 'Mute sound' : 'Unmute sound');
+  if (soundOn) tone(520, .06, 'sine');
+});
+document.querySelectorAll('.pad button[data-x]').forEach(btn => {
+  btn.addEventListener('click', () => turn(Number(btn.dataset.x), Number(btn.dataset.y)));
+});
+
+const keys = {
+  ArrowUp:[0,-1], KeyW:[0,-1], ArrowDown:[0,1], KeyS:[0,1],
+  ArrowLeft:[-1,0], KeyA:[-1,0], ArrowRight:[1,0], KeyD:[1,0]
+};
+addEventListener('keydown', e => {
+  if (keys[e.code]){ e.preventDefault(); turn(keys[e.code][0], keys[e.code][1]); }
+  else if (e.code === 'Space'){
+    e.preventDefault();
+    if (phase === 'over') reset();
+    else if (phase === 'ready') setPhase('playing');
+    else if (phase === 'playing') setPhase('paused');
+    else if (phase === 'paused') setPhase('playing');
+  } else if (e.code === 'KeyR') reset();
+});
+
+let swipeX = 0, swipeY = 0;
+stage.addEventListener('touchstart', e => {
+  swipeX = e.changedTouches[0].clientX;
+  swipeY = e.changedTouches[0].clientY;
+}, {passive:true});
+stage.addEventListener('touchend', e => {
+  const dx = e.changedTouches[0].clientX - swipeX;
+  const dy = e.changedTouches[0].clientY - swipeY;
+  if (Math.hypot(dx, dy) < 24) return;
+  if (Math.abs(dx) > Math.abs(dy)) turn(Math.sign(dx), 0);
+  else turn(0, Math.sign(dy));
+}, {passive:true});
+
+const asked = new URLSearchParams(location.search).get('world');
+let stored = null;
+try { stored = localStorage.getItem(WORLD_KEY); } catch (e) {}
+setWorld(WORLDS[asked] ? asked : (WORLDS[stored] ? stored : 'obsidian'));
+reset();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
